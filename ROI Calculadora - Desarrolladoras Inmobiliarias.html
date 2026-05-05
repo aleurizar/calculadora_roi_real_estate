@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROI Calculadora — Desarrolladoras Inmobiliarias</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #030c14; color: #e8eef5; min-height: 100vh; padding: 1.5rem; }
+  h1 { font-size: 20px; font-weight: 600; color: #e8eef5; }
+  .subtitle { font-size: 13px; color: #7a8fa6; margin-top: 4px; }
+  header { margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem; }
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid #1a2d42; }
+  .tab { padding: 10px 22px; font-size: 13px; cursor: pointer; border: none; background: none; color: #7a8fa6; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .2s, border-color .2s; }
+  .tab.active { color: #e8eef5; border-bottom: 2px solid #1a7fff; font-weight: 500; }
+  .tabs-wrap { margin-bottom: 1.5rem; }
+  .grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.5fr); gap: 1.25rem; }
+  @media(max-width:700px){ .grid { grid-template-columns: 1fr; } }
+  .card { background: #071624; border: 1px solid #1a2d42; border-radius: 12px; padding: 1.1rem 1.25rem; margin-bottom: 1.1rem; }
+  .card-title { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; color: #4a6fa8; margin-bottom: 1rem; }
+  .slider-row { margin-bottom: .9rem; }
+  .slider-label { display: flex; justify-content: space-between; font-size: 13px; color: #7a8fa6; margin-bottom: 5px; }
+  .slider-label span:last-child { font-weight: 600; color: #c5d8f0; }
+  input[type=range] { width: 100%; accent-color: #1a7fff; cursor: pointer; }
+  select { width: 100%; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid #1a2d42; background: #030c14; color: #c5d8f0; margin-top: 4px; cursor: pointer; }
+  .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1rem; }
+  .metric { background: #071624; border: 1px solid #1a2d42; border-radius: 8px; padding: .75rem 1rem; }
+  .metric-label { font-size: 11px; color: #4a6fa8; margin-bottom: 5px; }
+  .metric-value { font-size: 19px; font-weight: 600; color: #c5d8f0; }
+  .metric-value.accent { color: #1a7fff; }
+  .metric-value.green { color: #00c9a7; }
+  .roi-block { background: #071624; border-left: 3px solid #1a7fff; border-radius: 0 10px 10px 0; padding: .85rem 1rem; margin-bottom: 1rem; }
+  .roi-label { font-size: 11px; color: #4a6fa8; margin-bottom: 3px; }
+  .roi-value { font-size: 30px; font-weight: 700; color: #1a7fff; }
+  .funnel-item { margin-bottom: 10px; }
+  .funnel-info { display: flex; justify-content: space-between; font-size: 12px; color: #7a8fa6; margin-bottom: 4px; }
+  .funnel-info span:last-child { font-weight: 600; color: #c5d8f0; }
+  .funnel-bg { height: 26px; background: #0d1f30; border-radius: 6px; overflow: hidden; }
+  .funnel-fill { height: 100%; border-radius: 6px; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; font-size: 11px; font-weight: 600; color: #fff; transition: width .35s ease; }
+  .pct-bar-wrap { margin-top: .75rem; }
+  .pct-bar-track { background: #0d1f30; border-radius: 4px; height: 8px; overflow: hidden; margin: 6px 0 4px; }
+  .pct-bar-fill { height: 100%; border-radius: 4px; background: #1a7fff; transition: width .35s ease; }
+  .pct-note { font-size: 12px; color: #4a6fa8; }
+  .chart-wrap { position: relative; width: 100%; height: 240px; margin-top: .5rem; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #7a8fa6; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>ROI Calculadora — Desarrolladoras Inmobiliarias</h1>
+    <p class="subtitle">Estimá el retorno de invertir en una base de datos de compradores potenciales</p>
+  </div>
+</header>
+
+<div class="tabs-wrap">
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('calc')">Calculadora</button>
+    <button class="tab" onclick="showTab('cohort')">Cohorte</button>
+  </div>
+</div>
+
+<!-- TAB CALCULADORA -->
+<div id="tab-calc">
+  <div class="grid">
+    <div>
+      <div class="card">
+        <p class="card-title">Base de datos</p>
+        <div class="slider-row">
+          <div class="slider-label"><span>Registros raw</span><span id="lbl-raw">10.000</span></div>
+          <input type="range" min="500" max="100000" step="500" value="10000" id="s-raw" oninput="update()">
+        </div>
+        <div style="background:#0d1f30;border-radius:8px;padding:.75rem 1rem;margin-top:.5rem;">
+          <div class="metric-label">Costo del lote (escala por volumen)</div>
+          <div class="metric-value accent" id="m-lote">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="card-title">Unidad residencial</p>
+        <div class="slider-row">
+          <div class="slider-label"><span>Precio de venta promedio</span><span id="lbl-ticket">USD 200.000</span></div>
+          <input type="range" min="50000" max="600000" step="5000" value="200000" id="s-ticket" oninput="update()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Margen neto del proyecto</span><span id="lbl-margin">25%</span></div>
+          <input type="range" min="5" max="60" step="1" value="25" id="s-margin" oninput="update()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Comisión del broker / canal</span><span id="lbl-broker">3%</span></div>
+          <input type="range" min="0" max="10" step="0.5" value="3" id="s-broker" oninput="update()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label" style="margin-bottom:5px;"><span>Modelo de venta</span></div>
+          <select id="s-modelo" onchange="update()">
+            <option value="directa">Venta directa</option>
+            <option value="pozo">Pozo / preventa</option>
+            <option value="renta">Venta + renta</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="card-title">Tasas de conversión</p>
+        <div class="slider-row">
+          <div class="slider-label"><span>Raw → MQL</span><span id="lbl-mql">12%</span></div>
+          <input type="range" min="1" max="50" step="1" value="12" id="s-mql" oninput="update()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>MQL → SQL</span><span id="lbl-sql">35%</span></div>
+          <input type="range" min="1" max="80" step="1" value="35" id="s-sql" oninput="update()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>SQL → Visita / muestra</span><span id="lbl-vis">50%</span></div>
+          <input type="range" min="1" max="80" step="1" value="50" id="s-vis" oninput="update()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Visita → Reserva / cierre</span><span id="lbl-close">20%</span></div>
+          <input type="range" min="1" max="60" step="1" value="20" id="s-close" oninput="update()">
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <p class="card-title">Funnel de ventas</p>
+        <div id="funnel-display"></div>
+      </div>
+
+      <div class="card">
+        <p class="card-title">Propuesta de valor</p>
+        <div class="roi-block">
+          <div class="roi-label">ROI sobre el lote de datos</div>
+          <div class="roi-value" id="m-roi">—</div>
+        </div>
+        <div class="metric-grid">
+          <div class="metric">
+            <div class="metric-label">Unidades cerradas</div>
+            <div class="metric-value" id="m-unidades">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Ganancia bruta total</div>
+            <div class="metric-value green" id="m-ganancia">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">CAC por unidad</div>
+            <div class="metric-value" id="m-cac">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Ingreso neto total</div>
+            <div class="metric-value" id="m-neto">—</div>
+          </div>
+        </div>
+        <div class="pct-bar-wrap">
+          <div style="font-size:12px;color:#4a6fa8;">Costo del lote como % del ingreso neto</div>
+          <div class="pct-bar-track"><div class="pct-bar-fill" id="pct-bar" style="width:0%"></div></div>
+          <div class="pct-note"><span id="pct-label">—</span> del ingreso neto</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB COHORTE -->
+<div id="tab-cohort" style="display:none;">
+  <div class="grid">
+    <div>
+      <div class="card">
+        <p class="card-title">Parámetros de cohorte</p>
+        <div class="slider-row">
+          <div class="slider-label"><span>Unidades a cerrar (cohorte)</span><span id="lbl-cu">15</span></div>
+          <input type="range" min="1" max="100" step="1" value="15" id="s-cu" oninput="updateCohort()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Horizonte (meses)</span><span id="lbl-horiz">36</span></div>
+          <input type="range" min="6" max="60" step="1" value="36" id="s-horiz" oninput="updateCohort()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Tasa de absorción mensual</span><span id="lbl-absorcion">10%</span></div>
+          <input type="range" min="1" max="50" step="1" value="10" id="s-absorcion" oninput="updateCohort()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Renta mensual por unidad (si aplica)</span><span id="lbl-renta">USD 800</span></div>
+          <input type="range" min="0" max="3000" step="50" value="800" id="s-renta" oninput="updateCohort()">
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="card-title">Métricas de cohorte</p>
+        <div style="background:#0d1f30;border-radius:8px;padding:.75rem 1rem;margin-bottom:10px;">
+          <div class="metric-label">Ingreso acumulado al mes <span id="coh-horiz-lbl">36</span></div>
+          <div class="metric-value green" id="coh-acum">—</div>
+        </div>
+        <div class="metric-grid">
+          <div class="metric">
+            <div class="metric-label">Payback (meses)</div>
+            <div class="metric-value accent" id="coh-payback">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Unidades vendidas al mes <span id="coh-ms-lbl">36</span></div>
+            <div class="metric-value" id="coh-vendidas">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <p class="card-title">Ingresos acumulados vs. costo del lote</p>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#00c9a7;"></div>Ingreso acumulado</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#1a7fff;border: 1px dashed #1a7fff;"></div>Costo del lote</div>
+        </div>
+        <div class="chart-wrap"><canvas id="cohortChart" role="img" aria-label="Ingresos acumulados vs costo del lote mes a mes">Ingresos acumulados proyectados.</canvas></div>
+      </div>
+      <div class="card">
+        <p class="card-title">Velocidad de absorción de unidades</p>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#8a6fff;"></div>Unidades vendidas (acumuladas)</div>
+        </div>
+        <div class="chart-wrap" style="height:200px;"><canvas id="absorcionChart" role="img" aria-label="Unidades vendidas acumuladas mes a mes">Velocidad de ventas de unidades.</canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+let cohortChartInst = null;
+let absorcionChartInst = null;
+
+function fmtUSD(n) {
+  if (n >= 1000000) return 'USD ' + (n/1000000).toFixed(2) + 'M';
+  return 'USD ' + Math.round(n).toLocaleString('es-AR');
+}
+function fmtN(n) { return Math.round(n).toLocaleString('es-AR'); }
+
+function loteCost(raw) {
+  if (raw <= 5000) return raw * 1.00;
+  if (raw <= 10000) return raw * 0.75;
+  if (raw <= 20000) return raw * 0.50;
+  return raw * 0.25;
+}
+
+function getVals() {
+  return {
+    raw: +document.getElementById('s-raw').value,
+    ticket: +document.getElementById('s-ticket').value,
+    margin: +document.getElementById('s-margin').value / 100,
+    broker: +document.getElementById('s-broker').value / 100,
+    mql: +document.getElementById('s-mql').value / 100,
+    sql: +document.getElementById('s-sql').value / 100,
+    vis: +document.getElementById('s-vis').value / 100,
+    close: +document.getElementById('s-close').value / 100,
+    modelo: document.getElementById('s-modelo').value,
+  };
+}
+
+function update() {
+  const v = getVals();
+  document.getElementById('lbl-raw').textContent = fmtN(v.raw);
+  document.getElementById('lbl-ticket').textContent = fmtUSD(v.ticket);
+  document.getElementById('lbl-margin').textContent = Math.round(v.margin*100) + '%';
+  document.getElementById('lbl-broker').textContent = (v.broker*100).toFixed(1) + '%';
+  document.getElementById('lbl-mql').textContent = Math.round(v.mql*100) + '%';
+  document.getElementById('lbl-sql').textContent = Math.round(v.sql*100) + '%';
+  document.getElementById('lbl-vis').textContent = Math.round(v.vis*100) + '%';
+  document.getElementById('lbl-close').textContent = Math.round(v.close*100) + '%';
+
+  const lote = loteCost(v.raw);
+  const mqlN = v.raw * v.mql;
+  const sqlN = mqlN * v.sql;
+  const visN = sqlN * v.vis;
+  const closedN = visN * v.close;
+  const gananciaBruta = closedN * v.ticket * v.margin;
+  const comisiones = closedN * v.ticket * v.broker;
+  const ingresoNeto = gananciaBruta - comisiones - lote;
+  const cac = closedN > 0 ? lote / closedN : 0;
+  const roi = lote > 0 && ingresoNeto > 0 ? (ingresoNeto / lote) : 0;
+  const pct = ingresoNeto > 0 ? (lote / ingresoNeto) * 100 : 0;
+
+  document.getElementById('m-lote').textContent = fmtUSD(lote);
+  document.getElementById('m-unidades').textContent = closedN >= 0.1 ? closedN.toFixed(1) : '< 0.1';
+  document.getElementById('m-ganancia').textContent = fmtUSD(gananciaBruta);
+  document.getElementById('m-cac').textContent = fmtUSD(cac);
+  document.getElementById('m-neto').textContent = fmtUSD(ingresoNeto);
+  document.getElementById('m-roi').textContent = roi >= 0 ? roi.toFixed(1) + 'x ROI' : 'ROI negativo';
+
+  const pctClamped = Math.min(Math.max(pct, 0), 100);
+  document.getElementById('pct-bar').style.width = pctClamped.toFixed(1) + '%';
+  document.getElementById('pct-label').textContent = pct.toFixed(1) + '%';
+
+  const colors = ['#4a90d9','#1a7fff','#00c9a7','#f5a623','#8a6fff'];
+  const stages = [
+    { label: 'Contactos raw', n: v.raw },
+    { label: 'MQL', n: mqlN },
+    { label: 'SQL', n: sqlN },
+    { label: 'Visitas / muestras', n: visN },
+    { label: 'Reservas / cierres', n: closedN },
+  ];
+  let html = '';
+  stages.forEach((s, i) => {
+    const pctW = v.raw > 0 ? Math.max((s.n / v.raw) * 100, 1) : 1;
+    html += `<div class="funnel-item">
+      <div class="funnel-info"><span>${s.label}</span><span>${s.n >= 1 ? fmtN(s.n) : s.n.toFixed(2)}</span></div>
+      <div class="funnel-bg"><div class="funnel-fill" style="width:${pctW.toFixed(1)}%;background:${colors[i]};">${pctW > 18 ? fmtN(s.n) : ''}</div></div>
+    </div>`;
+  });
+  document.getElementById('funnel-display').innerHTML = html;
+}
+
+function updateCohort() {
+  const v = getVals();
+  const cu = +document.getElementById('s-cu').value;
+  const horiz = +document.getElementById('s-horiz').value;
+  const renta = +document.getElementById('s-renta').value;
+  const absorcion = +document.getElementById('s-absorcion').value / 100;
+  const lote = loteCost(v.raw);
+  const gananciaPorUnidad = v.ticket * v.margin - v.ticket * v.broker;
+
+  document.getElementById('lbl-cu').textContent = cu;
+  document.getElementById('lbl-horiz').textContent = horiz;
+  document.getElementById('lbl-renta').textContent = fmtUSD(renta);
+  document.getElementById('lbl-absorcion').textContent = Math.round(absorcion*100) + '%';
+  document.getElementById('coh-horiz-lbl').textContent = horiz;
+  document.getElementById('coh-ms-lbl').textContent = horiz;
+
+  let labels = [], acumData = [], unidadesData = [];
+  let acum = 0, unidadesVendidas = 0, payback = null;
+
+  for (let m = 1; m <= horiz; m++) {
+    const nuevas = Math.min(cu * absorcion, cu - unidadesVendidas);
+    unidadesVendidas = Math.min(unidadesVendidas + nuevas, cu);
+    const ingresoVenta = nuevas * gananciaPorUnidad;
+    const ingresoRenta = (v.modelo === 'renta') ? unidadesVendidas * renta : 0;
+    acum += ingresoVenta + ingresoRenta;
+    if (!payback && acum >= lote) payback = m;
+    labels.push('M' + m);
+    acumData.push(Math.round(acum));
+    unidadesData.push(parseFloat(unidadesVendidas.toFixed(1)));
+  }
+
+  document.getElementById('coh-acum').textContent = fmtUSD(acum);
+  document.getElementById('coh-payback').textContent = payback ? payback + ' meses' : '>' + horiz + ' meses';
+  document.getElementById('coh-vendidas').textContent = unidadesVendidas.toFixed(1);
+
+  const loteArr = labels.map(() => Math.round(lote));
+
+  const gridColor = 'rgba(255,255,255,0.06)';
+  const textColor = '#4a6fa8';
+
+  const yFmt = v => {
+    if (v >= 1000000) return 'USD ' + (v/1000000).toFixed(1) + 'M';
+    if (v >= 1000) return 'USD ' + (v/1000).toFixed(0) + 'k';
+    return 'USD ' + v;
+  };
+
+  if (cohortChartInst) cohortChartInst.destroy();
+  cohortChartInst = new Chart(document.getElementById('cohortChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Ingreso acumulado', data: acumData, borderColor: '#00c9a7', backgroundColor: 'rgba(0,201,167,0.08)', fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2 },
+        { label: 'Costo del lote', data: loteArr, borderColor: '#1a7fff', borderDash: [6,4], borderWidth: 2, pointRadius: 0, fill: false }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: textColor, font: { size: 11 }, maxTicksLimit: 10, autoSkip: true }, grid: { color: gridColor } },
+        y: { ticks: { color: textColor, font: { size: 11 }, callback: yFmt }, grid: { color: gridColor } }
+      }
+    }
+  });
+
+  if (absorcionChartInst) absorcionChartInst.destroy();
+  absorcionChartInst = new Chart(document.getElementById('absorcionChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ label: 'Unidades vendidas (acum.)', data: unidadesData, backgroundColor: 'rgba(138,111,255,0.75)', borderRadius: 3 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: textColor, font: { size: 11 }, maxTicksLimit: 10, autoSkip: true }, grid: { color: gridColor } },
+        y: { ticks: { color: textColor, font: { size: 11 } }, grid: { color: gridColor } }
+      }
+    }
+  });
+}
+
+function showTab(t) {
+  document.getElementById('tab-calc').style.display = t === 'calc' ? '' : 'none';
+  document.getElementById('tab-cohort').style.display = t === 'cohort' ? '' : 'none';
+  document.querySelectorAll('.tab').forEach((el, i) => {
+    el.classList.toggle('active', (i === 0 && t === 'calc') || (i === 1 && t === 'cohort'));
+  });
+  if (t === 'cohort') updateCohort();
+}
+
+update();
+</script>
+</body>
+</html>
